@@ -1,0 +1,171 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Owner-only full War World player save state (no PII stored).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated Firebase UID." },
+        "displayName": { "type": "string", "description": "Hero display name." },
+        "heroClass": { "type": "string", "enum": ["PALADIN", "ARCHMAGE", "RANGER", "ASSASSIN"] },
+        "armorColor": { "type": "string" },
+        "weaponGlow": { "type": "string" },
+        "capeStyle": { "type": "string" },
+        "royalTitle": { "type": "string" },
+        "crownStyle": { "type": "string" },
+        "level": { "type": "integer" },
+        "xp": { "type": "integer" },
+        "gold": { "type": "integer" },
+        "gems": { "type": "integer" },
+        "energy": { "type": "integer" },
+        "power": { "type": "integer" },
+        "trophies": { "type": "integer" },
+        "puzzleStage": { "type": "integer" },
+        "dungeonFloor": { "type": "integer" },
+        "raidDamage": { "type": "integer" },
+        "petName": { "type": "string" },
+        "petStage": { "type": "integer" },
+        "petLevel": { "type": "integer" },
+        "petExp": { "type": "integer" },
+        "guildId": { "type": "string" },
+        "guildName": { "type": "string" },
+        "married": { "type": "boolean" },
+        "spouseName": { "type": "string" },
+        "weddingRingTier": { "type": "integer" },
+        "weather": { "type": "string", "enum": ["SUNNY", "STORM", "SNOW", "MIST"] },
+        "timeOfDay": { "type": "string", "enum": ["DAWN", "DAY", "DUSK", "NIGHT"] },
+        "housingLevel": { "type": "integer" },
+        "equippedWeapon": { "type": "string" },
+        "pityCounter": { "type": "integer" },
+        "lastAdventureClaimMillis": { "type": "integer" },
+        "dailyLoginDay": { "type": "integer" },
+        "materialMeteor": { "type": "integer" },
+        "materialArcane": { "type": "integer" },
+        "materialDragonHeart": { "type": "integer" },
+        "materialFrostCore": { "type": "integer" },
+        "petEssence": { "type": "integer" },
+        "unlockedHeroes": { "type": "array", "description": "Unlocked hero IDs (max 40)." },
+        "craftedWeapons": { "type": "array", "description": "Forged weapon IDs (max 40)." },
+        "housingRooms": { "type": "array", "description": "Upgraded housing room IDs (max 20)." },
+        "claimedQuests": { "type": "array", "description": "Claimed quest IDs (max 40)." },
+        "claimedAchievements": { "type": "array", "description": "Claimed achievement IDs (max 40)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "displayName", "heroClass", "level", "gold", "gems", "power", "createdAt", "updatedAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public non-PII hero stats for Global Leaderboard and PvP Arena.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "heroClass": { "type": "string" },
+        "guildName": { "type": "string" },
+        "royalTitle": { "type": "string" },
+        "power": { "type": "integer" },
+        "trophies": { "type": "integer" },
+        "puzzleStage": { "type": "integer" },
+        "raidDamage": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "heroClass", "power", "trophies", "puzzleStage", "raidDamage", "updatedAt"]
+    },
+    "Guild": {
+      "title": "Guild",
+      "description": "Player guild for cooperative play, chat, and weekly territory war.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "tag": { "type": "string" },
+        "description": { "type": "string" },
+        "leaderId": { "type": "string" },
+        "memberCount": { "type": "integer" },
+        "level": { "type": "integer" },
+        "warPoints": { "type": "integer" },
+        "memberUids": { "type": "array", "description": "Member UIDs (max 50)." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "tag", "leaderId", "memberCount", "level", "warPoints", "memberUids", "createdAt", "updatedAt"]
+    },
+    "GuildMessage": {
+      "title": "GuildMessage",
+      "description": "Interactive guild chat message scoped by denormalized memberUids.",
+      "type": "object",
+      "properties": {
+        "guildId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "senderTitle": { "type": "string" },
+        "text": { "type": "string" },
+        "memberUids": { "type": "array", "description": "Denormalized guild member UIDs (max 50)." },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["guildId", "senderId", "senderName", "text", "memberUids", "createdAt"]
+    },
+    "Territory": {
+      "title": "Territory",
+      "description": "Cross-server weekly guild war territory node.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "bonusText": { "type": "string" },
+        "controllingGuildId": { "type": "string" },
+        "controllingGuildName": { "type": "string" },
+        "warPower": { "type": "integer" },
+        "updatedByUid": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "bonusText", "controllingGuildId", "controllingGuildName", "warPower", "updatedByUid", "updatedAt"]
+    },
+    "MarketListing": {
+      "title": "MarketListing",
+      "description": "Real-time player-driven auction house listing.",
+      "type": "object",
+      "properties": {
+        "sellerId": { "type": "string" },
+        "sellerName": { "type": "string" },
+        "itemName": { "type": "string" },
+        "itemCategory": { "type": "string", "enum": ["WEAPON", "MATERIAL", "PET_ESSENCE", "RELIC"] },
+        "rarity": { "type": "string", "enum": ["R", "SR", "SSR", "MYTHIC"] },
+        "quantity": { "type": "integer" },
+        "priceGold": { "type": "integer" },
+        "highestBid": { "type": "integer" },
+        "highestBidderId": { "type": "string" },
+        "highestBidderName": { "type": "string" },
+        "status": { "type": "string", "enum": ["ACTIVE", "SOLD", "CANCELLED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sellerId", "sellerName", "itemName", "itemCategory", "rarity", "quantity", "priceGold", "highestBid", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Owner-only full player save state."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "LeaderboardEntry" },
+      "description": "Public non-PII hero stats for Global Leaderboard and PvP Arena."
+    },
+    "/guilds/{guildId}": {
+      "schema": { "$ref": "Guild" },
+      "description": "Guild directory and war standings."
+    },
+    "/guilds/{guildId}/messages/{messageId}": {
+      "schema": { "$ref": "GuildMessage" },
+      "description": "Real-time guild chat messages."
+    },
+    "/territories/{territoryId}": {
+      "schema": { "$ref": "Territory" },
+      "description": "Weekly cross-server guild war territory nodes."
+    },
+    "/market_listings/{listingId}": {
+      "schema": { "$ref": "MarketListing" },
+      "description": "Real-time player-driven auction house listings."
+    }
+  }
+}

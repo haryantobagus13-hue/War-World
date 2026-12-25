@@ -1,0 +1,6 @@
+{
+  "name": "War World",
+  "description": "3D strategy RPG and royal match-3 castle conquest game with guilds, real-time battles, auction house, evolving pets, player housing, and global leaderboards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,247 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isBoundedStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    // --- Entity Validators ---
+    function isValidUserProfile(data) {
+      return data.userId == request.auth.uid &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40 &&
+        data.heroClass in ['PALADIN', 'ARCHMAGE', 'RANGER', 'ASSASSIN'] &&
+        data.level is int && data.level >= 1 && data.level <= 999 &&
+        data.gold is int && data.gold >= 0 && data.gold <= 999999999 &&
+        data.gems is int && data.gems >= 0 && data.gems <= 999999999 &&
+        data.power is int && data.power >= 0 && data.power <= 999999999 &&
+        (!('weather' in data) || data.weather in ['SUNNY', 'STORM', 'SNOW', 'MIST']) &&
+        (!('timeOfDay' in data) || data.timeOfDay in ['DAWN', 'DAY', 'DUSK', 'NIGHT']) &&
+        (!('petStage' in data) || (data.petStage is int && data.petStage >= 1 && data.petStage <= 3)) &&
+        (!('married' in data) || data.married is bool) &&
+        (!('unlockedHeroes' in data) || (data.unlockedHeroes is list && data.unlockedHeroes.size() <= 40)) &&
+        (!('craftedWeapons' in data) || (data.craftedWeapons is list && data.craftedWeapons.size() <= 40)) &&
+        (!('housingRooms' in data) || (data.housingRooms is list && data.housingRooms.size() <= 20)) &&
+        (!('claimedQuests' in data) || (data.claimedQuests is list && data.claimedQuests.size() <= 40)) &&
+        (!('claimedAchievements' in data) || (data.claimedAchievements is list && data.claimedAchievements.size() <= 40)) &&
+        data.keys().size() <= 48 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.userId == request.auth.uid &&
+        isBoundedString(data.displayName, 1, 40) &&
+        data.heroClass in ['PALADIN', 'ARCHMAGE', 'RANGER', 'ASSASSIN'] &&
+        (!('guildName' in data) || isBoundedString(data.guildName, 0, 50)) &&
+        (!('royalTitle' in data) || isBoundedString(data.royalTitle, 0, 40)) &&
+        data.power is int && data.power >= 0 && data.power <= 999999999 &&
+        data.trophies is int && data.trophies >= 0 && data.trophies <= 9999999 &&
+        data.puzzleStage is int && data.puzzleStage >= 1 && data.puzzleStage <= 9999 &&
+        data.raidDamage is int && data.raidDamage >= 0 && data.raidDamage <= 999999999 &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidGuild(data) {
+      return isBoundedString(data.name, 2, 40) &&
+        isBoundedString(data.tag, 2, 6) &&
+        (!('description' in data) || isBoundedString(data.description, 0, 200)) &&
+        isBoundedString(data.leaderId, 1, 128) &&
+        data.memberCount is int && data.memberCount >= 1 && data.memberCount <= 50 &&
+        data.level is int && data.level >= 1 && data.level <= 50 &&
+        data.warPoints is int && data.warPoints >= 0 && data.warPoints <= 999999999 &&
+        isBoundedStringList(data.memberUids, 50) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidGuildMessage(data, guildId) {
+      return data.guildId == guildId &&
+        data.senderId == request.auth.uid &&
+        isBoundedString(data.senderName, 1, 40) &&
+        (!('senderTitle' in data) || isBoundedString(data.senderTitle, 0, 40)) &&
+        isBoundedString(data.text, 1, 300) &&
+        isBoundedStringList(data.memberUids, 50) &&
+        request.auth.uid in data.memberUids &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidTerritory(data) {
+      return isBoundedString(data.name, 2, 50) &&
+        isBoundedString(data.bonusText, 2, 80) &&
+        isBoundedString(data.controllingGuildId, 1, 128) &&
+        isBoundedString(data.controllingGuildName, 1, 50) &&
+        data.warPower is int && data.warPower >= 0 && data.warPower <= 999999999 &&
+        data.updatedByUid == request.auth.uid &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMarketListing(data) {
+      return isBoundedString(data.sellerId, 1, 128) &&
+        isBoundedString(data.sellerName, 1, 40) &&
+        isBoundedString(data.itemName, 2, 60) &&
+        data.itemCategory in ['WEAPON', 'MATERIAL', 'PET_ESSENCE', 'RELIC'] &&
+        data.rarity in ['R', 'SR', 'SSR', 'MYTHIC'] &&
+        data.quantity is int && data.quantity >= 1 && data.quantity <= 999 &&
+        data.priceGold is int && data.priceGold >= 10 && data.priceGold <= 99999999 &&
+        data.highestBid is int && data.highestBid >= 0 && data.highestBid <= 99999999 &&
+        (!('highestBidderId' in data) || isBoundedString(data.highestBidderId, 0, 128)) &&
+        (!('highestBidderName' in data) || isBoundedString(data.highestBidderName, 0, 40)) &&
+        data.status in ['ACTIVE', 'SOLD', 'CANCELLED'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // --- 1. Private Player Save State (Owner-Only, No PII) ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isValidId(userId) && isOwner(userId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'heroClass', 'level', 'gold', 'gems', 'power', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming());
+      allow update: if isValidId(userId) && isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    // --- 2. Public Global Leaderboard & PvP Arena (Non-PII Only) ---
+    match /leaderboard/{userId} {
+      allow get: if isValidId(userId) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.power >= 0;
+      allow create: if isValidId(userId) && isOwner(userId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'heroClass', 'power', 'trophies', 'puzzleStage', 'raidDamage', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'heroClass', 'guildName', 'royalTitle', 'power', 'trophies', 'puzzleStage', 'raidDamage', 'updatedAt']) &&
+        isValidLeaderboardEntry(incoming());
+      allow update: if isValidId(userId) && isOwner(userId) &&
+        isValidLeaderboardEntry(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'heroClass', 'guildName', 'royalTitle', 'power', 'trophies', 'puzzleStage', 'raidDamage', 'updatedAt']);
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    // --- 3. Guilds ---
+    match /guilds/{guildId} {
+      allow get: if isValidId(guildId) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.memberCount >= 1;
+      allow create: if isValidId(guildId) && isSignedIn() &&
+        incoming().leaderId == request.auth.uid &&
+        incoming().memberCount == 1 &&
+        request.auth.uid in incoming().memberUids &&
+        incoming().keys().hasAll(['name', 'tag', 'leaderId', 'memberCount', 'level', 'warPoints', 'memberUids', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['name', 'tag', 'description', 'leaderId', 'memberCount', 'level', 'warPoints', 'memberUids', 'createdAt', 'updatedAt']) &&
+        isValidGuild(incoming());
+      allow update: if isValidId(guildId) && isSignedIn() && isValidGuild(incoming()) &&
+        incoming().leaderId == existing().leaderId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          // Action: Leader updates guild info/level/warPoints
+          (existing().leaderId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'tag', 'description', 'level', 'warPoints', 'memberCount', 'memberUids', 'updatedAt'])) ||
+          // Action: Member joins guild
+          (!(request.auth.uid in existing().memberUids) &&
+            request.auth.uid in incoming().memberUids &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberCount', 'memberUids', 'updatedAt'])) ||
+          // Action: Member leaves or contributes war points
+          (request.auth.uid in existing().memberUids &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberCount', 'memberUids', 'warPoints', 'level', 'updatedAt']))
+        );
+      allow delete: if isValidId(guildId) && isSignedIn() && existing().leaderId == request.auth.uid;
+
+      // Guild Interactive Chat Messages (Denormalized memberUids for fast, get()-free list security)
+      match /messages/{messageId} {
+        allow get: if isValidId(guildId) && isValidId(messageId) && isSignedIn() && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+        allow create: if isValidId(guildId) && isValidId(messageId) && isSignedIn() &&
+          incoming().keys().hasAll(['guildId', 'senderId', 'senderName', 'text', 'memberUids', 'createdAt']) &&
+          incoming().keys().hasOnly(['guildId', 'senderId', 'senderName', 'senderTitle', 'text', 'memberUids', 'createdAt']) &&
+          isValidGuildMessage(incoming(), guildId) &&
+          exists(/databases/$(database)/documents/guilds/$(guildId));
+        allow delete: if isValidId(guildId) && isValidId(messageId) && isSignedIn() && existing().senderId == request.auth.uid;
+      }
+    }
+
+    // --- 4. Guild War Territories ---
+    match /territories/{territoryId} {
+      allow get: if isValidId(territoryId) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.warPower >= 0;
+      allow create: if isValidId(territoryId) && isSignedIn() &&
+        incoming().keys().hasAll(['name', 'bonusText', 'controllingGuildId', 'controllingGuildName', 'warPower', 'updatedByUid', 'updatedAt']) &&
+        incoming().keys().hasOnly(['name', 'bonusText', 'controllingGuildId', 'controllingGuildName', 'warPower', 'updatedByUid', 'updatedAt']) &&
+        isValidTerritory(incoming());
+      allow update: if isValidId(territoryId) && isSignedIn() &&
+        isValidTerritory(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['controllingGuildId', 'controllingGuildName', 'warPower', 'updatedByUid', 'updatedAt']);
+    }
+
+    // --- 5. Real-Time Auction House / Player-Driven Market ---
+    match /market_listings/{listingId} {
+      allow get: if isValidId(listingId) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.status in ['ACTIVE', 'SOLD', 'CANCELLED'];
+      allow create: if isValidId(listingId) && isSignedIn() &&
+        incoming().sellerId == request.auth.uid &&
+        incoming().status == 'ACTIVE' &&
+        incoming().keys().hasAll(['sellerId', 'sellerName', 'itemName', 'itemCategory', 'rarity', 'quantity', 'priceGold', 'highestBid', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['sellerId', 'sellerName', 'itemName', 'itemCategory', 'rarity', 'quantity', 'priceGold', 'highestBid', 'highestBidderId', 'highestBidderName', 'status', 'createdAt', 'updatedAt']) &&
+        isValidMarketListing(incoming());
+      allow update: if isValidId(listingId) && isSignedIn() &&
+        isValidMarketListing(incoming()) &&
+        existing().status == 'ACTIVE' &&
+        incoming().sellerId == existing().sellerId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          // Action: Seller cancels active listing
+          (existing().sellerId == request.auth.uid &&
+            incoming().status == 'CANCELLED' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+          // Action: Buyer places higher bid
+          (existing().sellerId != request.auth.uid &&
+            incoming().status == 'ACTIVE' &&
+            incoming().highestBidderId == request.auth.uid &&
+            incoming().highestBid > existing().highestBid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['highestBid', 'highestBidderId', 'highestBidderName', 'updatedAt'])) ||
+          // Action: Buyer buys out immediately
+          (existing().sellerId != request.auth.uid &&
+            incoming().status == 'SOLD' &&
+            incoming().highestBidderId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'highestBid', 'highestBidderId', 'highestBidderName', 'updatedAt']))
+        );
+      allow delete: if isValidId(listingId) && isSignedIn() && existing().sellerId == request.auth.uid;
+    }
+  }
+}
